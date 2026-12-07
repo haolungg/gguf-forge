@@ -1,2 +1,2 @@
-gradio>=5.29.0
+gradio[mcp]>=6.0.0
 gguf-forge @ git+https://github.com/haolungg/gguf-forge.git
