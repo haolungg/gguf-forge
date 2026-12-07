@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GGUF-Forge — VRAM Planner & HF Repo Auditor</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #12192e;
+      --border: #24304d;
+      --text: #e6ecf8;
+      --muted: #93a3c7;
+      --accent: #5b8cff;
+      --accent2: #22c55e;
+      --warn: #f59e0b;
+      --fail: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1020px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 22px; }
+    h1 { margin: 0; font-size: 1.65rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.94rem; margin-top: 4px; }
+    .links a {
+      color: var(--text); text-decoration: none; font-size: 0.86rem;
+      border: 1px solid var(--border); padding: 6px 12px; border-radius: 8px;
+      margin-left: 8px; background: var(--card); display: inline-block;
+    }
+    .links a:hover { border-color: var(--accent); color: #fff; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+    .tab {
+      background: var(--card); color: var(--muted); border: 1px solid var(--border);
+      padding: 9px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.92rem;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px; margin-bottom: 18px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: #0d1426; color: var(--text); font-size: 0.93rem;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .btn {
+      margin-top: 14px; padding: 10px 18px; border-radius: 9px; border: none;
+      background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; font-size: 0.93rem;
+    }
+    .btn:hover { filter: brightness(1.08); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip {
+      font-size: 0.78rem; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--border); background: #0d1426; color: var(--muted);
+    }
+    .chip:hover { border-color: var(--accent); color: var(--text); }
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
+    .pass { background: rgba(34,197,94,0.16); color: #4ade80; }
+    .warn { background: rgba(245,158,11,0.16); color: #fbbf24; }
+    .fail { background: rgba(239,68,68,0.16); color: #f87171; }
+    .meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.88rem; color: var(--muted); margin-bottom: 10px; }
+    .meta strong { color: var(--text); }
+    pre {
+      background: #090e1c; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; overflow-x: auto; font-size: 0.84rem; color: #cbd5e1;
+    }
+    .hidden { display: none; }
+    .rec-box {
+      margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+      background: rgba(91,140,255,0.12); border: 1px solid rgba(91,140,255,0.35);
+      font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>GGUF-Forge — VRAM Planner &amp; Repo Auditor</h1>
+        <div class="subtitle">Live GQA-aware GGUF VRAM estimation, quant planning &amp; Hugging Face Model Tree auditing.</div>
+      </div>
+      <div class="links">
+        <a href="https://github.com/haolungg/gguf-forge" target="_blank" rel="noopener">GitHub CLI &amp; MCP</a>
+        <a href="https://huggingface.co/haochenggg" target="_blank" rel="noopener">HF Profile</a>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('planner', this)">VRAM &amp; Quant Planner</button>
+      <button class="tab" onclick="switchTab('auditor', this)">GGUF Repo Auditor</button>
+    </div>
+
+    <section id="tab-planner">
+      <div class="card">
+        <div class="grid">
+          <div style="grid-column: span 2;">
+            <label for="modelId">Hugging Face Model ID</label>
+            <input id="modelId" value="allenai/DR-Tulu2-4B" placeholder="org/model-name" />
+          </div>
+          <div>
+            <label for="vramGb">Target GPU VRAM (GiB)</label>
+            <select id="vramGb">
+              <option value="6">6 GiB</option>
+              <option value="8">8 GiB</option>
+              <option value="12">12 GiB</option>
+              <option value="16" selected>16 GiB</option>
+              <option value="24">24 GiB</option>
+              <option value="32">32 GiB</option>
+              <option value="48">48 GiB</option>
+              <option value="80">80 GiB</option>
+              <option value="96">96 GiB</option>
+            </select>
+          </div>
+          <div>
+            <label for="ctxLen">Context Length</label>
+            <select id="ctxLen">
+              <option value="2048">2,048</option>
+              <option value="4096">4,096</option>
+              <option value="8192" selected>8,192</option>
+              <option value="16384">16,384</option>
+              <option value="32768">32,768</option>
+              <option value="65536">65,536</option>
+            </select>
+          </div>
+          <div>
+            <label for="kvType">KV Cache Precision</label>
+            <select id="kvType">
+              <option value="f16" selected>f16 (2 B/elem)</option>
+              <option value="q8_0">q8_0 (~1.06 B/elem)</option>
+              <option value="q4_0">q4_0 (~0.56 B/elem)</option>
+            </select>
+          </div>
+        </div>
+        <div class="chips">
+          <span class="chip" onclick="pickModel('davanstrien/ocr-decision-0.8b')">davanstrien/ocr-decision-0.8b</span>
+          <span class="chip" onclick="pickModel('allenai/DR-Tulu2-4B')">allenai/DR-Tulu2-4B</span>
+          <span class="chip" onclick="pickModel('openbmb/MiniCPM5-15B-A2.5B-SFT')">openbmb/MiniCPM5-15B-A2.5B-SFT</span>
+          <span class="chip" onclick="pickModel('microsoft/Sico-GUI-4B')">microsoft/Sico-GUI-4B</span>
+        </div>
+        <button class="btn" onclick="runPlanner()">Estimate VRAM &amp; Recommend Quants</button>
+      </div>
+      <div id="plannerOut" class="card hidden"></div>
+    </section>
+
+    <section id="tab-auditor" class="hidden">
+      <div class="card">
+        <div class="grid">
+          <div style="grid-column: span 3;">
+            <label for="auditRepo">Hugging Face GGUF Repository ID</label>
+            <input id="auditRepo" value="bartowski/allenai_DR-Tulu2-4B-GGUF" placeholder="user/model-GGUF" />
+          </div>
+        </div>
+        <button class="btn" onclick="runAudit()">Audit GGUF Repository</button>
+      </div>
+      <div id="auditOut" class="card hidden"></div>
+    </section>
+  </div>
+
+  <script>
+    const QUANTS = [
+      { name: "Q8_0", bpw: 8.50, tier: "Near-lossless", imatrix: false },
+      { name: "Q6_K", bpw: 6.57, tier: "Very High", imatrix: false },
+      { name: "Q5_K_M", bpw: 5.69, tier: "High", imatrix: true },
+      { name: "Q4_K_M", bpw: 4.85, tier: "Balanced (Default)", imatrix: true },
+      { name: "IQ4_XS", bpw: 4.25, tier: "High-efficiency", imatrix: true },
+      { name: "Q3_K_M", bpw: 3.55, tier: "Compact", imatrix: true },
+      { name: "IQ2_XXS", bpw: 2.06, tier: "Extreme", imatrix: true },
+    ];
+    const KV_BYTES = { f16: 2.0, q8_0: 1.0625, q4_0: 0.5625 };
+    const OSI = new Set(["mit","apache-2.0","bsd-2-clause","bsd-3-clause","gpl-3.0","lgpl-3.0","mpl-2.0","isc","unlicense","cc0-1.0"]);
+
+    function switchTab(id, el) {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+      document.getElementById("tab-planner").classList.toggle("hidden", id !== "planner");
+      document.getElementById("tab-auditor").classList.toggle("hidden", id !== "auditor");
+    }
+
+    function pickModel(id) {
+      document.getElementById("modelId").value = id;
+      runPlanner();
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[m]));
+    }
+
+    async function runPlanner() {
+      const modelId = document.getElementById("modelId").value.trim();
+      const vramGb = parseFloat(document.getElementById("vramGb").value);
+      const ctxLen = parseInt(document.getElementById("ctxLen").value, 10);
+      const kvType = document.getElementById("kvType").value;
+      const out = document.getElementById("plannerOut");
+      out.classList.remove("hidden");
+      out.innerHTML = "<div class='subtitle'>Fetching live Hugging Face metadata...</div>";
+
+      try {
+        const res = await fetch(`https://huggingface.co/api/models/${modelId}`);
+        if (!res.ok) throw new Error(`Hugging Face API returned HTTP ${res.status}`);
+        const info = await res.json();
+        const cfg = info.config || {};
+        const tcfg = cfg.text_config ? { ...cfg, ...cfg.text_config } : cfg;
+
+        const paramsB = info.safetensors && info.safetensors.total ? (info.safetensors.total / 1e9) : 0;
+        const layers = tcfg.num_hidden_layers || tcfg.n_layer || 32;
+        const hidden = tcfg.hidden_size || tcfg.n_embd || 4096;
+        const heads = tcfg.num_attention_heads || tcfg.n_head || 32;
+        const kvHeads = tcfg.num_key_value_heads || tcfg.num_kv_heads || heads;
+        const headDim = tcfg.head_dim || Math.max(1, Math.floor(hidden / Math.max(1, heads)));
+        const hasVision = Boolean(cfg.vision_config || info.pipeline_tag === "image-text-to-text");
+        const license = (info.cardData && info.cardData.license) || (info.tags || []).find(t => t.startsWith("license:"))?.slice(8) || "unknown";
+
+        const kvGib = (2 * layers * kvHeads * headDim * ctxLen * KV_BYTES[kvType]) / (1024 ** 3);
+
+        // Existing GGUF derivatives
+        let derivs = [];
+        try {
+          const dres = await fetch(`https://huggingface.co/api/models?filter=gguf&filter=${encodeURIComponent("base_model:" + modelId)}&limit=8`);
+          if (dres.ok) derivs = await dres.json();
+        } catch (_) {}
+
+        let best = null;
+        const rowsHtml = QUANTS.map(q => {
+          const wGib = paramsB > 0 ? (paramsB * 1e9 * (q.bpw / 8.0)) / (1024 ** 3) : 0;
+          const ohGib = Math.min(4.5, 0.35 + 0.06 * wGib + (hasVision ? 0.65 : 0));
+          const tot = wGib + kvGib + ohGib;
+          const headroom = vramGb - tot;
+          const fits = headroom >= 0;
+          if (fits && !best) best = { ...q, tot, headroom };
+          return `<tr>
+            <td><strong>${q.name}</strong>${q.imatrix ? " <span style='color:var(--muted);font-size:0.76rem'>(imatrix)</span>" : ""}</td>
+            <td class="num">${q.bpw.toFixed(2)}</td>
+            <td class="num">${wGib.toFixed(2)}</td>
+            <td class="num">${kvGib.toFixed(2)}</td>
+            <td class="num">${ohGib.toFixed(2)}</td>
+            <td class="num"><strong>${tot.toFixed(2)} GiB</strong></td>
+            <td><span class="badge ${fits ? "pass" : "fail"}">${fits ? `FIT (+${headroom.toFixed(2)})` : `OOM (${headroom.toFixed(2)})`}</span></td>
+            <td>${q.tier}</td>
+          </tr>`;
+        }).join("");
+
+        const recHtml = best
+          ? `<div class="rec-box"><strong>Recommended for ${vramGb} GiB VRAM:</strong> <code>${best.name}</code> (~<strong>${best.tot.toFixed(2)} GiB</strong> total, +${best.headroom.toFixed(2)} GiB headroom).</div>`
+          : `<div class="rec-box" style="border-color:rgba(239,68,68,0.4);background:rgba(239,68,68,0.1)"><strong>Does not fully fit in ${vramGb} GiB at ${ctxLen.toLocaleString()} context.</strong> Try <code>q8_0</code> / <code>q4_0</code> KV cache, shorter context, or partial CPU offloading.</div>`;
+
+        const derivHtml = derivs.length
+          ? `<div style="margin-top:14px;font-size:0.86rem;color:var(--muted)"><strong>Linked HF Model Tree GGUFs (${derivs.length}):</strong> ` +
+            derivs.slice(0, 6).map(d => `<a href="https://huggingface.co/${esc(d.id)}" target="_blank" style="color:var(--accent);margin-right:10px">${esc(d.id)}</a>`).join("") + `</div>`
+          : `<div style="margin-top:14px;font-size:0.86rem;color:#4ade80"><strong>Linked HF Model Tree GGUFs:</strong> 0 found (open opportunity for first imatrix GGUF release!)</div>`;
+
+        out.innerHTML = `
+          <div class="meta">
+            <span>Model: <strong>${esc(modelId)}</strong></span>
+            <span>Params: <strong>${paramsB ? paramsB.toFixed(2) + "B" : "N/A"}</strong></span>
+            <span>Type: <strong>${esc(cfg.model_type || "unknown")}${hasVision ? " (VLM)" : ""}</strong></span>
+            <span>License: <strong>${esc(license)}</strong></span>
+            <span>Downloads: <strong>${(info.downloads || 0).toLocaleString()}</strong></span>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Quant</th><th class="num">BPW</th><th class="num">Weights</th><th class="num">KV Cache</th><th class="num">Overhead</th><th class="num">Total VRAM</th><th>Status</th><th>Quality</th></tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          ${recHtml}
+          ${derivHtml}
+          <pre>gguf-forge plan ${esc(modelId)} --vram ${vramGb} --context ${ctxLen} --kv-cache ${kvType} --check-existing</pre>
+        `;
+      } catch (e) {
+        out.innerHTML = `<span class="badge fail">ERROR</span> ${esc(e.message)}`;
+      }
+    }
+
+    async function runAudit() {
+      const repoId = document.getElementById("auditRepo").value.trim();
+      const out = document.getElementById("auditOut");
+      out.classList.remove("hidden");
+      out.innerHTML = "<div class='subtitle'>Auditing Hugging Face GGUF repository...</div>";
+
+      try {
+        const res = await fetch(`https://huggingface.co/api/models/${repoId}`);
+        if (!res.ok) throw new Error(`Hugging Face API returned HTTP ${res.status}`);
+        const info = await res.json();
+        const siblings = (info.siblings || []).map(s => s.rfilename || "");
+        const ggufs = siblings.filter(f => f.toLowerCase().endsWith(".gguf"));
+        const tags = info.tags || [];
+        const cardData = info.cardData || {};
+        const checks = [];
+        let score = 0;
+
+        if (ggufs.length > 0) { score += 30; checks.push(["GGUF Artifacts", "pass", `Found ${ggufs.length} .gguf file(s).`]); }
+        else { checks.push(["GGUF Artifacts", "fail", "No .gguf files detected in repository."]); }
+
+        const baseModel = cardData.base_model || tags.find(t => t.startsWith("base_model:"))?.slice(11);
+        if (baseModel) { score += 30; checks.push(["Model Tree base_model", "pass", `Properly linked to ${baseModel}.`]); }
+        else { checks.push(["Model Tree base_model", "fail", "Missing base_model YAML metadata (invisible in original Model Tree)."]); }
+
+        const lic = cardData.license || tags.find(t => t.startsWith("license:"))?.slice(8);
+        if (lic && OSI.has(String(lic).toLowerCase())) { score += 20; checks.push(["License Metadata", "pass", `OSI-approved license: ${lic}.`]); }
+        else if (lic) { score += 12; checks.push(["License Metadata", "warn", `Custom/non-OSI license: ${lic}.`]); }
+        else { checks.push(["License Metadata", "fail", "Missing license metadata."]); }
+
+        const upper = ggufs.join(" ").toUpperCase();
+        if (upper.includes("Q4_K_M") && ggufs.length >= 3) { score += 20; checks.push(["Quant Coverage", "pass", `Includes Q4_K_M and ${ggufs.length} quant files.`]); }
+        else if (ggufs.length > 0) { score += 10; checks.push(["Quant Coverage", "warn", `Limited coverage (${ggufs.length} file(s)); consider adding Q4_K_M, Q5_K_M, Q8_0.`]); }
+
+        const rows = checks.map(([n, s, d]) => `<tr><td><strong>${esc(n)}</strong></td><td><span class="badge ${s}">${s.toUpperCase()}</span></td><td>${esc(d)}</td></tr>`).join("");
+        out.innerHTML = `
+          <div class="meta">
+            <span>Repo: <strong><a href="https://huggingface.co/${esc(repoId)}" target="_blank" style="color:var(--accent)">${esc(repoId)}</a></strong></span>
+            <span>Score: <strong>${score}/100</strong></span>
+            <span>GGUF Files: <strong>${ggufs.length}</strong></span>
+            <span>Downloads: <strong>${(info.downloads || 0).toLocaleString()}</strong></span>
+          </div>
+          <table><thead><tr><th>Check</th><th>Status</th><th>Details</th></tr></thead><tbody>${rows}</tbody></table>
+        `;
+      } catch (e) {
+        out.innerHTML = `<span class="badge fail">ERROR</span> ${esc(e.message)}`;
+      }
+    }
+
+    runPlanner();
+  </script>
+</body>
+</html>
