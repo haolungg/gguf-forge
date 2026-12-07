@@ -1,0 +1,31 @@
+# Python bytecode & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Quantization & model artifacts
+*.gguf
+*.imatrix
+*.dat
+models/
+work/
+outputs/
+calibration/
+
+# Environment & secrets
+.env
+.env.*
+*.token
+
+# OS files
+.DS_Store
+Thumbs.db
