@@ -129,7 +129,7 @@ def generate_model_card(
             if ref_ppl is not None and ref_ppl > 0:
                 delta = b.ppl - ref_ppl
                 pct = (delta / ref_ppl) * 100.0
-                delta_str = "ref" if abs(delta) < 1e-6 else f"+{delta:.4f} ({pct:+.2f}%)"
+                delta_str = "ref" if abs(delta) < 1e-6 else f"{delta:+.4f} ({pct:+.2f}%)"
             else:
                 delta_str = "—"
         else:

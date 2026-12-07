@@ -28,6 +28,7 @@ class TestModelCardAndAudit(unittest.TestCase):
     def test_generate_model_card_yaml_and_deltas(self) -> None:
         benches = [
             QuantBenchmark("model-Q8_0.gguf", "Q8_0", 4.82, ppl=6.1000, ppl_stderr=0.03, used_imatrix=False),
+            QuantBenchmark("model-Q5_K_M.gguf", "Q5_K_M", 3.31, ppl=6.0500, ppl_stderr=0.03, used_imatrix=True),
             QuantBenchmark("model-Q4_K_M.gguf", "Q4_K_M", 2.74, ppl=6.2220, ppl_stderr=0.03, used_imatrix=True),
         ]
         card = generate_model_card(
@@ -40,6 +41,8 @@ class TestModelCardAndAudit(unittest.TestCase):
         self.assertIn("base_model_relation: quantized", card)
         self.assertIn("license: apache-2.0", card)
         self.assertIn("| `model-Q8_0.gguf` | `Q8_0` | 4.82 | No | 6.1000 ± 0.0300 | ref |", card)
+        self.assertIn("-0.0500 (-0.82%)", card)
+        self.assertNotIn("+-", card)
         self.assertIn("+0.1220 (+2.00%)", card)
         self.assertIn("llama-cli -hf haochenggg/DR-Tulu2-4B-GGUF:model-Q4_K_M.gguf", card)
 

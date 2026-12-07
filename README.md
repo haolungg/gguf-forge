@@ -4,8 +4,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/haolungg/gguf-forge/blob/main/LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-haochenggg-yellow)](https://huggingface.co/haochenggg)
+[![HF Space](https://img.shields.io/badge/%F0%9F%A4%97%20Live%20Space-gguf--forge-orange)](https://huggingface.co/spaces/haochenggg/gguf-forge)
 
-**Reproducible `llama.cpp` imatrix GGUF quantization, GQA-aware VRAM planning, perplexity benchmarking, Hugging Face Model Card auditing, and a native Gradio 5 MCP Server.**
+**Reproducible `llama.cpp` imatrix GGUF quantization, GQA-aware VRAM planning, perplexity benchmarking, Hugging Face Model Card auditing, and an interactive Hugging Face Space + Gradio MCP Server.**
+
+- **Live Web App (Free HF Space)**: [huggingface.co/spaces/haochenggg/gguf-forge](https://huggingface.co/spaces/haochenggg/gguf-forge)
+- **Published Models Built with `gguf-forge`**:
+  - [`haochenggg/ocr-decision-0.8b-GGUF`](https://huggingface.co/haochenggg/ocr-decision-0.8b-GGUF) — First imatrix GGUF + `mmproj` release for `davanstrien/ocr-decision-0.8b` (WikiText-2 PPL benchmarked)
 
 ---
 
